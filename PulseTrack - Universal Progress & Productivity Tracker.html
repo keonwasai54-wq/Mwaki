@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseTrack — Universal Productivity & Progress Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.25s ease-out',
+                        'slide-up': 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(12px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.5);
+        }
+        /* Smooth SVG stroke transition */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.7s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s ease;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-fuchsia-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+                    <i class="fa-solid fa-wave-square text-base"></i>
+                </div>
+                <div class="hidden sm:block">
+                    <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">PulseTrack</span>
+                </div>
+            </div>
+
+            <!-- Entity Switcher & Controls -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-1 max-w-xl justify-center">
+                <div class="relative flex-1 max-w-md" id="entity-dropdown-wrapper">
+                    <button id="entity-switcher-btn" type="button" class="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-100/90 hover:bg-slate-200/70 dark:bg-slate-800/90 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-all text-left">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span id="current-entity-icon" class="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                                <i class="fa-solid fa-rocket"></i>
+                            </span>
+                            <div class="truncate">
+                                <div id="current-entity-name" class="text-sm font-semibold truncate">Loading...</div>
+                                <div id="current-entity-category" class="text-[11px] text-slate-500 dark:text-slate-400 leading-none mt-0.5">Product</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-down text-xs text-slate-400 shrink-0 transition-transform duration-200" id="switcher-chevron"></i>
+                    </button>
+
+                    <!-- Dropdown Menu -->
+                    <div id="entity-dropdown-menu" class="hidden absolute left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl shadow-slate-950/20 overflow-hidden z-40 animate-fade-in">
+                        <div class="p-2 max-h-72 overflow-y-auto space-y-1" id="entity-list">
+                            <!-- Populated dynamically -->
+                        </div>
+                        <div class="p-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/70 flex items-center justify-between gap-2">
+                            <button id="open-new-entity-modal-btn" type="button" class="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm">
+                                <i class="fa-solid fa-plus"></i> New Tracker
+                            </button>
+                            <button id="edit-current-entity-btn" type="button" title="Edit Current Tracker" class="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs transition">
+                                <i class="fa-solid fa-sliders"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Actions: Sample Data, Theme Toggle -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="reset-sample-btn" type="button" title="Restore Demo Trackers" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition">
+                    <i class="fa-solid fa-rotate-left text-slate-400"></i>
+                    <span>Demo Data</span>
+                </button>
+                <button id="theme-toggle-btn" type="button" aria-label="Toggle Dark Mode" class="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-400 border border-slate-200/80 dark:border-slate-700/80 transition">
+                    <i id="theme-icon" class="fa-solid fa-sun"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- Hero Entity Banner -->
+        <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-4">
+                <div id="hero-icon-box" class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                    <i class="fa-solid fa-rocket"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="hero-category-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-wide uppercase">
+                            Product
+                        </span>
+                        <span id="hero-owner-tag" class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <i class="fa-regular fa-user"></i> <span>Core Team</span>
+                        </span>
+                    </div>
+                    <h1 id="hero-title" class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Product Launch v2.0</h1>
+                    <p id="hero-description" class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">Tracking core engineering deliverables, beta user onboarding, and go-to-market readiness.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2.5 self-start md:self-center shrink-0">
+                <button id="quick-checkin-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs sm:text-sm font-semibold transition shadow-sm">
+                    <i class="fa-solid fa-bolt text-amber-400 dark:text-indigo-600"></i>
+                    <span>Log Check-in</span>
+                </button>
+                <button id="quick-add-task-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition shadow-md shadow-indigo-500/20">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add Milestone</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 4 Summary KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- KPI 1: Overall Progress -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Overall Completion</span>
+                    <span class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-chart-pie"></i>
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-progress-val" class="text-3xl font-extrabold font-mono tracking-tight">0%</span>
+                    <span id="kpi-progress-delta" class="text-xs font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">Weighted</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full mt-3 overflow-hidden">
+                    <div id="kpi-progress-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- KPI 2: Completed Items -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Milestones Done</span>
+                    <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-check-double"></i>
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-completed-val" class="text-3xl font-extrabold font-mono tracking-tight">0/0</span>
+                    <span id="kpi-remaining-text" class="text-xs text-slate-500 dark:text-slate-400">0 remaining</span>
+                </div>
+                <p id="kpi-high-priority-text" class="text-xs text-slate-500 dark:text-slate-400 mt-3 truncate">0 high-priority active</p>
+            </div>
+
+            <!-- KPI 3: Momentum & Streak -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Momentum Score</span>
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-fire"></i>
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-momentum-val" class="text-3xl font-extrabold font-mono tracking-tight">0</span>
+                    <span class="text-xs font-semibold text-amber-500">/ 100 pts</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-3 text-xs text-slate-500 dark:text-slate-400">
+                    <i class="fa-solid fa-bolt text-amber-500"></i>
+                    <span id="kpi-streak-text">0 day active streak</span>
+                </div>
+            </div>
+
+            <!-- KPI 4: Target Deadline Countdown -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Target Horizon</span>
+                    <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center text-sm">
+                        <i class="fa-regular fa-calendar-check"></i>
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-days-val" class="text-3xl font-extrabold font-mono tracking-tight">--</span>
+                    <span id="kpi-days-label" class="text-xs text-slate-500 dark:text-slate-400">days left</span>
+                </div>
+                <p id="kpi-target-date" class="text-xs text-slate-500 dark:text-slate-400 mt-3 truncate">Target: Not set</p>
+            </div>
+        </section>
+
+        <!-- Analytics & Visualization Row -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Progress Ring & Breakdown Card (4 cols) -->
+            <div class="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Completion Pulse</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Weighted across all milestones & subtasks</p>
+                </div>
+
+                <!-- SVG Progress Ring -->
+                <div class="relative w-48 h-48 mx-auto my-6 flex items-center justify-center">
+                    <svg class="w-full h-full" viewBox="0 0 160 160">
+                        <circle class="text-slate-100 dark:text-slate-800" stroke-width="14" stroke="currentColor" fill="transparent" r="66" cx="80" cy="80" />
+                        <circle id="progress-ring-circle" class="progress-ring-circle text-indigo-500" stroke-width="14" stroke-linecap="round" stroke="currentColor" fill="transparent" r="66" cx="80" cy="80" stroke-dasharray="414.69" stroke-dashoffset="414.69" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span id="ring-percent-text" class="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0%</span>
+                        <span id="ring-status-label" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-500 mt-1">In Progress</span>
+                    </div>
+                </div>
+
+                <!-- Priority Distribution Mini Bars -->
+                <div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300"><span class="w-2 h-2 rounded-full bg-rose-500"></span> High Priority</span>
+                        <span id="breakdown-high" class="font-mono font-semibold">0%</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Medium Priority</span>
+                        <span id="breakdown-med" class="font-mono font-semibold">0%</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300"><span class="w-2 h-2 rounded-full bg-sky-500"></span> Low Priority</span>
+                        <span id="breakdown-low" class="font-mono font-semibold">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weekly Velocity & Progress Chart (8 cols) -->
+            <div class="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-6 shadow-sm flex flex-col justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">7-Day Velocity & Output</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Daily progress points & check-in intensity over the last week</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span> Output Score
+                        </span>
+                        <span class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span> Peak Day
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Interactive Bar Chart Container -->
+                <div class="relative flex-1 min-h-[220px] flex flex-col justify-end pt-6">
+                    <!-- Horizontal Grid Lines -->
+                    <div class="absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between pointer-events-none">
+                        <div class="border-b border-dashed border-slate-200/70 dark:border-slate-800/90 w-full flex justify-end"><span class="text-[10px] font-mono text-slate-400 -mt-4">100</span></div>
+                        <div class="border-b border-dashed border-slate-200/70 dark:border-slate-800/90 w-full flex justify-end"><span class="text-[10px] font-mono text-slate-400 -mt-4">50</span></div>
+                        <div class="border-b border-slate-200 dark:border-slate-800 w-full flex justify-end"><span class="text-[10px] font-mono text-slate-400 -mt-4">0</span></div>
+                    </div>
+
+                    <!-- Bars Grid -->
+                    <div id="velocity-chart-bars" class="relative z-10 grid grid-cols-7 gap-2 sm:gap-4 items-end h-44 px-2 sm:px-6">
+                        <!-- Dynamically rendered bars -->
+                    </div>
+                </div>
+
+                <!-- Insight Footer -->
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span id="velocity-summary-text"><i class="fa-solid fa-arrow-trend-up text-emerald-500 mr-1.5"></i>Consistent upward trajectory across active goals.</span>
+                    <button id="boost-today-btn" type="button" class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium">
+                        + Record Today's Work Session
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Operational Workspace: Milestones/Tasks (Left 7 Cols) & Activity Log (Right 5 Cols) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Milestones & Tasks Manager -->
+            <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+                <!-- Header & Filter Tabs -->
+                <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>Milestones & Deliverables</span>
+                            <span id="task-count-badge" class="px-2 py-0.5 text-xs font-mono rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Adjust progress sliders, check off items, or add new deliverables</p>
+                    </div>
+
+                    <!-- Filter Pills -->
+                    <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 self-start">
+                        <button type="button" data-filter="all" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">All</button>
+                        <button type="button" data-filter="active" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">In Progress</button>
+                        <button type="button" data-filter="completed" class="filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Completed</button>
+                    </div>
+                </div>
+
+                <!-- Quick Inline Add Form -->
+                <form id="inline-task-form" class="p-4 bg-slate-50/70 dark:bg-slate-850/60 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="new-task-title" required placeholder="Add a new milestone, habit, or feature..." class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <div class="flex items-center gap-2">
+                        <select id="new-task-priority" aria-label="Priority" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="high">High Priority</option>
+                            <option value="medium" selected>Medium Priority</option>
+                            <option value="low">Low Priority</option>
+                        </select>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shrink-0 shadow-sm">
+                            Add
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Milestones List -->
+                <div id="tasks-list-container" class="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[600px] overflow-y-auto">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Activity & Check-in Log -->
+            <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Pulse Check-in Log</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Record status updates, blockers, or milestone wins</p>
+                </div>
+
+                <!-- Check-in Composer -->
+                <form id="checkin-form" class="p-4 sm:p-5 bg-slate-50/70 dark:bg-slate-850/60 border-b border-slate-100 dark:border-slate-800 space-y-3">
+                    <textarea id="checkin-note" rows="2" required placeholder="What progress was made? Any blockers or breakthroughs?" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                    
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <!-- Status Mood Selector -->
+                        <div class="flex items-center gap-1.5" id="mood-selector">
+                            <button type="button" data-mood="crushing" class="mood-btn active px-2.5 py-1 rounded-lg text-xs font-semibold border border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition">
+                                🚀 Crushing It
+                            </button>
+                            <button type="button" data-mood="ontrack" class="mood-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                ✅ On Track
+                            </button>
+                            <button type="button" data-mood="blocked" class="mood-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                ⚠️ Blocked
+                            </button>
+                        </div>
+
+                        <button type="submit" class="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold transition shadow-sm">
+                            Post Update
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Check-in Feed -->
+                <div id="checkins-feed-container" class="p-5 space-y-4 max-h-[520px] overflow-y-auto">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Mobile Reset Button Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200/60 dark:border-slate-800/60 mt-8">
+        <span>PulseTrack — Universal Productivity & Progress Engine. All data saved locally in your browser.</span>
+        <button id="mobile-reset-btn" type="button" class="text-indigo-500 hover:underline font-medium">
+            Reset & Load Sample Trackers
+        </button>
+    </footer>
+
+    <!-- Modal: Create / Edit Tracked Entity -->
+    <div id="entity-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+        <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-slide-up">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="entity-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Create New Tracker</h3>
+                <button type="button" id="close-entity-modal-btn" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="entity-form" class="p-6 space-y-4">
+                <input type="hidden" id="entity-form-id">
+                
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tracker Name</label>
+                    <input type="text" id="entity-form-name" required placeholder="e.g., Q4 Mobile App Release, Alex's Marathon Prep..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
+                        <select id="entity-form-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Product">Product / Roadmap</option>
+                            <option value="Person">Person / Habits & Goals</option>
+                            <option value="Project">Project / General Thing</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Target Deadline</label>
+                        <input type="date" id="entity-form-deadline" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Owner / Subject Label</label>
+                    <input type="text" id="entity-form-owner" placeholder="e.g., Engineering Squad, Sarah Jenkins, Home Studio" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Description & Success Criteria</label>
+                    <textarea id="entity-form-desc" rows="2" placeholder="Briefly describe the objective..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                </div>
+
+                <!-- Icon & Accent Picker -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Icon</label>
+                        <div class="flex flex-wrap gap-2" id="icon-picker-group">
+                            <button type="button" data-icon="fa-rocket" class="icon-choice w-9 h-9 rounded-xl border border-indigo-500 bg-indigo-500/15 text-indigo-500 flex items-center justify-center"><i class="fa-solid fa-rocket"></i></button>
+                            <button type="button" data-icon="fa-user-astronaut" class="icon-choice w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center"><i class="fa-solid fa-user-astronaut"></i></button>
+                            <button type="button" data-icon="fa-dumbbell" class="icon-choice w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center"><i class="fa-solid fa-dumbbell"></i></button>
+                            <button type="button" data-icon="fa-code" class="icon-choice w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center"><i class="fa-solid fa-code"></i></button>
+                            <button type="button" data-icon="fa-house-chimney" class="icon-choice w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center"><i class="fa-solid fa-house-chimney"></i></button>
+                            <button type="button" data-icon="fa-book-open" class="icon-choice w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center"><i class="fa-solid fa-book-open"></i></button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Accent Theme</label>
+                        <div class="flex flex-wrap gap-2" id="color-picker-group">
+                            <button type="button" data-color="indigo" class="color-choice w-8 h-8 rounded-full bg-indigo-500 ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900"></button>
+                            <button type="button" data-color="emerald" class="color-choice w-8 h-8 rounded-full bg-emerald-500"></button>
+                            <button type="button" data-color="violet" class="color-choice w-8 h-8 rounded-full bg-violet-500"></button>
+                            <button type="button" data-color="amber" class="color-choice w-8 h-8 rounded-full bg-amber-500"></button>
+                            <button type="button" data-color="rose" class="color-choice w-8 h-8 rounded-full bg-rose-500"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <button type="button" id="delete-entity-btn" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Delete Tracker
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" id="cancel-entity-modal-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-md shadow-indigo-500/20">Save Tracker</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Milestone / Subtasks -->
+    <div id="task-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+        <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-slide-up">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Edit Milestone Details</h3>
+                <button type="button" id="close-task-modal-btn" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="task-edit-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-task-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Milestone Title</label>
+                    <input type="text" id="edit-task-title" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Priority</label>
+                        <select id="edit-task-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Completion (<span id="edit-task-pct-label">0%</span>)</label>
+                        <input type="range" id="edit-task-progress" min="0" max="100" step="5" class="w-full mt-2 accent-indigo-600 cursor-pointer">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Notes / Sub-deliverables</label>
+                    <textarea id="edit-task-notes" rows="2" placeholder="Optional details or checklist context..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                </div>
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+                    <button type="button" id="cancel-task-modal-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20">Update Milestone</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        (function () {
+            const STORAGE_KEY = 'pulsetrack_state_v1';
+
+            // Accent theme color mappings for Tailwind classes
+            const ACCENT_MAP = {
+                indigo: {
+                    bgSoft: 'bg-indigo-500/15',
+                    text: 'text-indigo-600 dark:text-indigo-400',
+                    bgSolid: 'bg-indigo-500',
+                    stroke: 'text-indigo-500',
+                    badge: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20'
+                },
+                emerald: {
+                    bgSoft: 'bg-emerald-500/15',
+                    text: 'text-emerald-600 dark:text-emerald-400',
+                    bgSolid: 'bg-emerald-500',
+                    stroke: 'text-emerald-500',
+                    badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/20'
+                },
+                violet: {
+                    bgSoft: 'bg-violet-500/15',
+                    text: 'text-violet-600 dark:text-violet-400',
+                    bgSolid: 'bg-violet-500',
+                    stroke: 'text-violet-500',
+                    badge: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/20'
+                },
+                amber: {
+                    bgSoft: 'bg-amber-500/15',
+                    text: 'text-amber-600 dark:text-amber-400',
+                    bgSolid: 'bg-amber-500',
+                    stroke: 'text-amber-500',
+                    badge: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/20'
+                },
+                rose: {
+                    bgSoft: 'bg-rose-500/15',
+                    text: 'text-rose-600 dark:text-rose-400',
+                    bgSolid: 'bg-rose-500',
+                    stroke: 'text-rose-500',
+                    badge: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/20'
+                }
+            };
+
+            // Generate future date helper
+            function getFutureDateString(daysFromNow) {
+                const d = new Date();
+                d.setDate(d.getDate() + daysFromNow);
+                return d.toISOString().split('T')[0];
+            }
+
+            // Sample Seed Data covering Product, Person, and Project/Thing
+            function createSampleState() {
+                return {
+                    theme: 'dark',
+                    activeEntityId: 'ent-product-v2',
+                    entities: [
+                        {
+                            id: 'ent-product-v2',
+                            name: 'NovaCloud v2.0 Launch',
+                            category: 'Product',
+                            owner: 'Product & Engineering Squad',
+                            description: 'End-to-end delivery of real-time analytics engine, redesigned onboarding flow, and enterprise SSO.',
+                            icon: 'fa-rocket',
+                            accent: 'indigo',
+                            deadline: getFutureDateString(18),
+                            streak: 9,
+                            velocity: [42, 58, 51, 74, 68, 86, 79],
+                            tasks: [
+                                { id: 't1', title: 'Core WebSocket Streaming Pipeline', priority: 'high', progress: 100, notes: 'Load tested at 50k concurrent connections.' },
+                                { id: 't2', title: 'SAML 2.0 & OIDC Enterprise SSO', priority: 'high', progress: 85, notes: 'Okta and Azure AD verified; final QA pending.' },
+                                { id: 't3', title: 'Interactive Onboarding Wizard', priority: 'medium', progress: 70, notes: '3 of 4 template workflows implemented.' },
+                                { id: 't4', title: 'Public API Documentation & SDKs', priority: 'medium', progress: 45, notes: 'TypeScript & Python clients drafted.' },
+                                { id: 't5', title: 'Product Hunt & Launch Press Kit', priority: 'low', progress: 20, notes: 'Demo video storyboard approved.' }
+                            ],
+                            checkins: [
+                                { id: 'c1', mood: 'crushing', text: 'WebSocket latency dropped by 42% after deploying edge worker caching!', timestamp: '2 hours ago' },
+                                { id: 'c2', mood: 'ontrack', text: 'Completed security audit review with zero critical findings.', timestamp: 'Yesterday at 5:15 PM' },
+                                { id: 'c3', mood: 'blocked', text: 'Waiting on sandbox credentials from third-party billing provider.', timestamp: '3 days ago' }
+                            ]
+                        },
+                        {
+                            id: 'ent-person-alex',
+                            name: 'Personal Mastery & Fitness',
+                            category: 'Person',
+                            owner: 'Alex Rivera',
+                            description: 'Daily consistency tracker for half-marathon training, Rust systems programming, and deep reading.',
+                            icon: 'fa-dumbbell',
+                            accent: 'emerald',
+                            deadline: getFutureDateString(34),
+                            streak: 14,
+                            velocity: [65, 70, 80, 60, 90, 95, 88],
+                            tasks: [
+                                { id: 'p1', title: 'Run 120km Monthly Mileage Target', priority: 'high', progress: 75, notes: '90km logged so far; tempo runs feeling strong.' },
+                                { id: 'p2', title: 'Build Async CLI Tool in Rust', priority: 'high', progress: 60, notes: 'Tokio runtime & argument parser complete.' },
+                                { id: 'p3', title: 'Read 4 Technical & Design Books', priority: 'medium', progress: 50, notes: 'Finished "Designing Data-Intensive Applications".' },
+                                { id: 'p4', title: 'Zero Sugar & 8hr Sleep Routine', priority: 'low', progress: 90, notes: '13/14 days hit target sleep window.' }
+                            ],
+                            checkins: [
+                                { id: 'pc1', mood: 'crushing', text: 'Hit a new 10K personal best (43:12) during morning intervals!', timestamp: 'Today at 8:10 AM' },
+                                { id: 'pc2', mood: 'ontrack', text: 'Completed 90 minutes of deep-work Rust coding before breakfast.', timestamp: 'Yesterday at 9:00 AM' }
+                            ]
+                        },
+                        {
+                            id: 'ent-project-studio',
+                            name: 'Acoustic Studio Renovation',
+                            category: 'Project',
+                            owner: 'Home Workspace Build',
+                            description: 'Soundproofing, custom oak desk fabrication, and smart lighting installation for the creative studio.',
+                            icon: 'fa-house-chimney',
+                            accent: 'amber',
+                            deadline: getFutureDateString(11),
+                            streak: 5,
+                            velocity: [30, 45, 40, 55, 70, 62, 84],
+                            tasks: [
+                                { id: 's1', title: 'Install Rockwool Acoustic Wall Panels', priority: 'high', progress: 100, notes: 'All 8 broadband absorbers mounted.' },
+                                { id: 's2', title: 'Sand & Seal Custom Walnut Desk Top', priority: 'high', progress: 80, notes: '2 coats of matte polyurethane applied.' },
+                                { id: 's3', title: 'Concealed Cable Raceway & Patch Bay', priority: 'medium', progress: 40, notes: 'Under-desk trays mounted; routing XLR lines.' },
+                                { id: 's4', title: 'Calibrate Studio Monitors & Room EQ', priority: 'low', progress: 0, notes: 'Waiting for desk setup completion.' }
+                            ],
+                            checkins: [
+                                { id: 'sc1', mood: 'crushing', text: 'Acoustic panels completely eliminated room flutter echo. Huge difference!', timestamp: '4 hours ago' }
+                            ]
+                        }
+                    ]
+                };
+            }
+
+            // Application State
+            let state = loadState();
+            let currentFilter = 'all';
+            let selectedMood = 'crushing';
+            let modalSelectedIcon = 'fa-rocket';
+            let modalSelectedColor = 'indigo';
+
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.entities) && parsed.entities.length > 0) {
+                            return parsed;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Could not load saved state, using defaults.', e);
+                }
+                return createSampleState();
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    console.error('Failed to persist state:', e);
+                }
+            }
+
+            function getActiveEntity() {
+                let entity = state.entities.find(e => e.id === state.activeEntityId);
+                if (!entity) {
+                    entity = state.entities[0];
+                    state.activeEntityId = entity.id;
+                }
+                return entity;
+            }
+
+            // Toast Notification Utility
+            function showToast(message, type = 'success') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const icon = type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-indigo-400';
+                toast.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium shadow-xl border border-slate-700/80 animate-slide-up';
+                toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(message)}</span>`;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => toast.remove(), 250);
+                }, 2600);
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            // Theme Management
+            function applyTheme() {
+                const html = document.documentElement;
+                const icon = document.getElementById('theme-icon');
+                if (state.theme === 'dark') {
+                    html.classList.add('dark');
+                    icon.className = 'fa-solid fa-sun text-amber-400';
+                } else {
+                    html.classList.remove('dark');
+                    icon.className = 'fa-solid fa-moon text-slate-600';
+                }
+            }
+
+            // Calculate weighted progress & metrics for an entity
+            function computeMetrics(entity) {
+                const tasks = entity.tasks || [];
+                if (tasks.length === 0) {
+                    return {
+                        overallPct: 0,
+                        completedCount: 0,
+                        totalCount: 0,
+                        highActive: 0,
+                        highPct: 0,
+                        medPct: 0,
+                        lowPct: 0,
+                        momentum: Math.min(100, (entity.streak || 0) * 5)
+                    };
+                }
+
+                const weights = { high: 3, medium: 2, low: 1 };
+                let weightedSum = 0;
+                let totalWeight = 0;
+                let completedCount = 0;
+                let highActive = 0;
+
+                const byPrio = { high: [], medium: [], low: [] };
+
+                tasks.forEach(t => {
+                    const w = weights[t.priority] || 2;
+                    weightedSum += (t.progress * w);
+                    totalWeight += w;
+                    if (t.progress >= 100) completedCount++;
+                    else if (t.priority === 'high') highActive++;
+                    if (byPrio[t.priority]) byPrio[t.priority].push(t.progress);
+                });
+
+                const overallPct = Math.round(weightedSum / totalWeight);
+                const avg = arr => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+
+                const recentVelocity = entity.velocity && entity.velocity.length
+                    ? entity.velocity[entity.velocity.length - 1]
+                    : 50;
+                const momentum = Math.min(100, Math.round((overallPct * 0.45) + (recentVelocity * 0.35) + Math.min(20, (entity.streak || 0) * 2)));
+
+                return {
+                    overallPct,
+                    completedCount,
+                    totalCount: tasks.length,
+                    highActive,
+                    highPct: avg(byPrio.high),
+                    medPct: avg(byPrio.medium),
+                    lowPct: avg(byPrio.low),
+                    momentum
+                };
+            }
+
+            // Master Render Function
+            function renderAll() {
+                const entity = getActiveEntity();
+                const accent = ACCENT_MAP[entity.accent] || ACCENT_MAP.indigo;
+                const metrics = computeMetrics(entity);
+
+                // 1. Header Switcher
+                const switcherIcon = document.getElementById('current-entity-icon');
+                switcherIcon.className = `w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 ${accent.bgSoft} ${accent.text}`;
+                switcherIcon.innerHTML = `<i class="fa-solid ${entity.icon}"></i>`;
+                document.getElementById('current-entity-name').textContent = entity.name;
+                document.getElementById('current-entity-category').textContent = `${entity.category} • ${metrics.overallPct}% Done`;
+
+                // Render Dropdown List
+                const listEl = document.getElementById('entity-list');
+                listEl.innerHTML = state.entities.map(item => {
+                    const itemAccent = ACCENT_MAP[item.accent] || ACCENT_MAP.indigo;
+                    const itemMetrics = computeMetrics(item);
+                    const isSelected = item.id === entity.id;
+                    return `
+                        <button type="button" data-select-entity="${item.id}" class="w-full flex items-center justify-between gap-3 p-2.5 rounded-xl text-left transition ${isSelected ? 'bg-indigo-500/10 dark:bg-indigo-500/15 ring-1 ring-indigo-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'}">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${itemAccent.bgSoft} ${itemAccent.text}">
+                                    <i class="fa-solid ${item.icon}"></i>
+                                </span>
+                                <div class="truncate">
+                                    <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</div>
+                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(item.category)}</div>
+                                </div>
+                            </div>
+                            <span class="text-xs font-mono font-bold ${itemAccent.text} shrink-0">${itemMetrics.overallPct}%</span>
+                        </button>
+                    `;
+                }).join('');
+
+                // 2. Hero Banner
+                const heroIconBox = document.getElementById('hero-icon-box');
+                heroIconBox.className = `w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0 ${accent.bgSoft} ${accent.text}`;
+                heroIconBox.innerHTML = `<i class="fa-solid ${entity.icon}"></i>`;
+
+                const catBadge = document.getElementById('hero-category-badge');
+                catBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase ${accent.badge}`;
+                catBadge.textContent = entity.category;
+
+                document.getElementById('hero-owner-tag').innerHTML = `<i class="fa-regular fa-user"></i> <span>${escapeHtml(entity.owner || 'Unassigned')}</span>`;
+                document.getElementById('hero-title').textContent = entity.name;
+                document.getElementById('hero-description').textContent = entity.description || 'No description provided.';
+
+                // 3. KPI Cards
+                document.getElementById('kpi-progress-val').textContent = `${metrics.overallPct}%`;
+                const progressBar = document.getElementById('kpi-progress-bar');
+                progressBar.className = `h-full rounded-full transition-all duration-500 ${accent.bgSolid}`;
+                progressBar.style.width = `${metrics.overallPct}%`;
+
+                document.getElementById('kpi-completed-val').textContent = `${metrics.completedCount}/${metrics.totalCount}`;
+                const remaining = metrics.totalCount - metrics.completedCount;
+                document.getElementById('kpi-remaining-text').textContent = `${remaining} remaining`;
+                document.getElementById('kpi-high-priority-text').textContent = `${metrics.highActive} high-priority active`;
+
+                document.getElementById('kpi-momentum-val').textContent = metrics.momentum;
+                document.getElementById('kpi-streak-text').textContent = `${entity.streak || 0} day active streak`;
+
+                // Deadline Countdown
+                if (entity.deadline) {
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const target = new Date(entity.deadline + 'T00:00:00');
+                    const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+                    document.getElementById('kpi-days-val').textContent = Math.abs(diffDays);
+                    document.getElementById('kpi-days-label').textContent = diffDays >= 0 ? 'days left' : 'days overdue';
+                    document.getElementById('kpi-target-date').textContent = `Target: ${target.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                } else {
+                    document.getElementById('kpi-days-val').textContent = '--';
+                    document.getElementById('kpi-days-label').textContent = 'no deadline';
+                    document.getElementById('kpi-target-date').textContent = 'Target: Flexible';
+                }
+
+                // 4. Progress Ring & Priority Breakdown
+                const ring = document.getElementById('progress-ring-circle');
+                const circumference = 2 * Math.PI * 66; // ~414.69
+                const offset = circumference - (metrics.overallPct / 100) * circumference;
+                ring.style.strokeDashoffset = offset;
+                ring.setAttribute('class', `progress-ring-circle ${accent.stroke}`);
+
+                document.getElementById('ring-percent-text').textContent = `${metrics.overallPct}%`;
+                const statusLabel = document.getElementById('ring-status-label');
+                statusLabel.className = `text-[11px] font-bold uppercase tracking-wider mt-1 ${accent.text}`;
+                statusLabel.textContent = metrics.overallPct === 100 ? 'Completed' : metrics.overallPct >= 70 ? 'Final Stretch' : 'In Progress';
+
+                document.getElementById('breakdown-high').textContent = `${metrics.highPct}%`;
+                document.getElementById('breakdown-med').textContent = `${metrics.medPct}%`;
+                document.getElementById('breakdown-low').textContent = `${metrics.lowPct}%`;
+
+                // 5. Weekly Velocity Chart
+                renderVelocityChart(entity, accent);
+
+                // 6. Milestones List
+                renderTasks(entity);
+
+                // 7. Activity Log
+                renderCheckins(entity);
+            }
+
+            function renderVelocityChart(entity, accent) {
+                const container = document.getElementById('velocity-chart-bars');
+                const velocity = entity.velocity && entity.velocity.length === 7 ? entity.velocity : [35, 50, 45, 60, 70, 65, 80];
+                const maxVal = Math.max(...velocity, 1);
+
+                // Generate last 7 day labels
+                const days = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - i);
+                    days.push(i === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' }));
+                }
+
+                container.innerHTML = velocity.map((val, idx) => {
+                    const isPeak = val === maxVal && val > 0;
+                    const barColor = isPeak ? 'bg-emerald-400 dark:bg-emerald-500' : accent.bgSolid;
+                    const heightPct = Math.max(8, Math.min(100, val));
+                    return `
+                        <div class="flex flex-col items-center h-full justify-end group">
+                            <div class="relative w-full max-w-[38px] flex-1 flex items-end justify-center">
+                                <!-- Hover Tooltip -->
+                                <span class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 px-2 py-0.5 rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-mono font-bold pointer-events-none shadow">
+                                    ${val}
+                                </span>
+                                <div class="w-full rounded-t-xl ${barColor} transition-all duration-500 group-hover:brightness-110 shadow-sm" style="height: ${heightPct}%"></div>
+                            </div>
+                            <span class="text-[11px] font-medium ${idx === 6 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-400'} mt-2.5">${days[idx]}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                const avgVel = Math.round(velocity.reduce((a, b) => a + b, 0) / 7);
+                document.getElementById('velocity-summary-text').innerHTML = `<i class="fa-solid fa-arrow-trend-up text-emerald-500 mr-1.5"></i>7-day average output score: <strong class="text-slate-700 dark:text-slate-200 font-mono">${avgVel} pts/day</strong>`;
+            }
+
+            function renderTasks(entity) {
+                const container = document.getElementById('tasks-list-container');
+                const tasks = entity.tasks || [];
+                document.getElementById('task-count-badge').textContent = tasks.length;
+
+                const filtered = tasks.filter(t => {
+                    if (currentFilter === 'active') return t.progress < 100;
+                    if (currentFilter === 'completed') return t.progress >= 100;
+                    return true;
+                });
+
+                if (filtered.length === 0) {
+                    container.innerHTML = `
+                        <div class="p-10 text-center">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3 text-lg">
+                                <i class="fa-regular fa-folder-open"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No milestones in this view</p>
+                            <p class="text-xs text-slate-400 mt-1">Add a milestone above or switch filter tabs.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const prioBadge = {
+                    high: '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">High</span>',
+                    medium: '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Med</span>',
+                    low: '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">Low</span>'
+                };
+
+                container.innerHTML = filtered.map(task => {
+                    const isDone = task.progress >= 100;
+                    return `
+                        <div class="p-4 sm:px-6 hover:bg-slate-50/80 dark:hover:bg-slate-850/50 transition group">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0 flex-1">
+                                    <button type="button" data-toggle-task="${task.id}" aria-label="Toggle Complete" class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'}">
+                                        ${isDone ? '<i class="fa-solid fa-check text-[11px]"></i>' : ''}
+                                    </button>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-sm font-semibold ${isDone ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}">${escapeHtml(task.title)}</span>
+                                            ${prioBadge[task.priority] || prioBadge.medium}
+                                        </div>
+                                        ${task.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${escapeHtml(task.notes)}</p>` : ''}
+                                    </div>
+                                </div>
+
+                                <!-- Action Buttons -->
+                                <div class="flex items-center gap-1 shrink-0 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button type="button" data-edit-task="${task.id}" title="Edit Milestone" class="w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center text-xs">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" data-delete-task="${task.id}" title="Delete Milestone" class="w-7 h-7 rounded-lg hover:bg-rose-500/15 text-slate-500 hover:text-rose-500 flex items-center justify-center text-xs">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Interactive Progress Slider Row -->
+                            <div class="mt-3 pl-8 flex items-center gap-3">
+                                <input type="range" min="0" max="100" step="5" value="${task.progress}" data-slider-task="${task.id}" aria-label="Milestone Progress" class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                                <span class="text-xs font-mono font-bold w-10 text-right ${isDone ? 'text-emerald-500' : 'text-slate-600 dark:text-slate-300'}">${task.progress}%</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function renderCheckins(entity) {
+                const container = document.getElementById('checkins-feed-container');
+                const checkins = entity.checkins || [];
+
+                if (checkins.length === 0) {
+                    container.innerHTML = `
+                        <div class="py-8 text-center text-xs text-slate-400">
+                            No check-ins logged yet. Share your first progress update above!
+                        </div>
+                    `;
+                    return;
+                }
+
+                const moodMeta = {
+                    crushing: { label: '🚀 Crushing It', cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25', dot: 'bg-emerald-500' },
+                    ontrack: { label: '✅ On Track', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25', dot: 'bg-sky-500' },
+                    blocked: { label: '⚠️ Blocked', cls: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25', dot: 'bg-rose-500' }
+                };
+
+                container.innerHTML = checkins.map(item => {
+                    const meta = moodMeta[item.mood] || moodMeta.ontrack;
+                    return `
+                        <div class="relative pl-5 border-l-2 border-slate-200 dark:border-slate-800 pb-1 group">
+                            <span class="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full ${meta.dot} ring-4 ring-white dark:ring-slate-900"></span>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${meta.cls}">${meta.label}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] text-slate-400">${escapeHtml(item.timestamp)}</span>
+                                    <button type="button" data-delete-checkin="${item.id}" title="Delete Log" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 text-xs transition">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(item.text)}</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Bump today's velocity score slightly when positive work happens
+            function bumpTodayVelocity(points) {
+                const entity = getActiveEntity();
+                if (!entity.velocity || entity.velocity.length !== 7) {
+                    entity.velocity = [40, 45, 50, 55, 60, 65, 50];
+                }
+                entity.velocity[6] = Math.min(100, entity.velocity[6] + points);
+            }
+
+            // Event Listeners Setup
+            function initEvents() {
+                // Theme Toggle
+                document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+                    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+                    applyTheme();
+                    saveState();
+                });
+
+                // Dropdown Switcher Toggle
+                const switcherBtn = document.getElementById('entity-switcher-btn');
+                const dropdownMenu = document.getElementById('entity-dropdown-menu');
+                const chevron = document.getElementById('switcher-chevron');
+
+                switcherBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isHidden = dropdownMenu.classList.contains('hidden');
+                    dropdownMenu.classList.toggle('hidden', !isHidden);
+                    chevron.classList.toggle('rotate-180', isHidden);
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!document.getElementById('entity-dropdown-wrapper').contains(e.target)) {
+                        dropdownMenu.classList.add('hidden');
+                        chevron.classList.remove('rotate-180');
+                    }
+                });
+
+                // Select Entity from Dropdown
+                document.getElementById('entity-list').addEventListener('click', (e) => {
+                    const btn = e.target.closest('[data-select-entity]');
+                    if (!btn) return;
+                    state.activeEntityId = btn.getAttribute('data-select-entity');
+                    saveState();
+                    renderAll();
+                    dropdownMenu.classList.add('hidden');
+                    chevron.classList.remove('rotate-180');
+                });
+
+                // Quick Action Buttons
+                document.getElementById('quick-add-task-btn').addEventListener('click', () => {
+                    const input = document.getElementById('new-task-title');
+                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    input.focus();
+                });
+
+                document.getElementById('quick-checkin-btn').addEventListener('click', () => {
+                    const textarea = document.getElementById('checkin-note');
+                    textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    textarea.focus();
+                });
+
+                document.getElementById('boost-today-btn').addEventListener('click', () => {
+                    const entity = getActiveEntity();
+                    bumpTodayVelocity(10);
+                    entity.streak = (entity.streak || 0) + 1;
+                    saveState();
+                    renderAll();
+                    showToast('Logged +10 velocity points & extended streak!');
+                });
+
+                // Reset Sample Data
+                const handleReset = () => {
+                    const currentTheme = state.theme;
+                    state = createSampleState();
+                    state.theme = currentTheme;
+                    saveState();
+                    renderAll();
+                    showToast('Sample trackers restored!');
+                };
+                document.getElementById('reset-sample-btn').addEventListener('click', handleReset);
+                document.getElementById('mobile-reset-btn').addEventListener('click', handleReset);
+
+                // Filter Tabs
+                document.querySelectorAll('.filter-tab-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        currentFilter = btn.getAttribute('data-filter');
+                        document.querySelectorAll('.filter-tab-btn').forEach(b => {
+                            b.className = 'filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                        });
+                        btn.className = 'filter-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+                        renderTasks(getActiveEntity());
+                    });
+                });
+
+                // Inline Add Milestone
+                document.getElementById('inline-task-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const titleInput = document.getElementById('new-task-title');
+                    const prioSelect = document.getElementById('new-task-priority');
+                    const title = titleInput.value.trim();
+                    if (!title) return;
+
+                    const entity = getActiveEntity();
+                    entity.tasks.unshift({
+                        id: 'task-' + Date.now(),
+                        title,
+                        priority: prioSelect.value,
+                        progress: 0,
+                        notes: ''
+                    });
+                    titleInput.value = '';
+                    saveState();
+                    renderAll();
+                    showToast('Milestone added to tracker');
+                });
+
+                // Tasks List Delegation (Toggle, Slider, Edit, Delete)
+                const tasksContainer = document.getElementById('tasks-list-container');
+                tasksContainer.addEventListener('click', (e) => {
+                    const entity = getActiveEntity();
+                    const toggleBtn = e.target.closest('[data-toggle-task]');
+                    if (toggleBtn) {
+                        const id = toggleBtn.getAttribute('data-toggle-task');
+                        const task = entity.tasks.find(t => t.id === id);
+                        if (task) {
+                            task.progress = task.progress >= 100 ? 0 : 100;
+                            if (task.progress === 100) bumpTodayVelocity(8);
+                            saveState();
+                            renderAll();
+                        }
+                        return;
+                    }
+
+                    const deleteBtn = e.target.closest('[data-delete-task]');
+                    if (deleteBtn) {
+                        const id = deleteBtn.getAttribute('data-delete-task');
+                        entity.tasks = entity.tasks.filter(t => t.id !== id);
+                        saveState();
+                        renderAll();
+                        showToast('Milestone removed', 'info');
+                        return;
+                    }
+
+                    const editBtn = e.target.closest('[data-edit-task]');
+                    if (editBtn) {
+                        const id = editBtn.getAttribute('data-edit-task');
+                        const task = entity.tasks.find(t => t.id === id);
+                        if (task) openTaskModal(task);
+                    }
+                });
+
+                tasksContainer.addEventListener('input', (e) => {
+                    const slider = e.target.closest('[data-slider-task]');
+                    if (!slider) return;
+                    const id = slider.getAttribute('data-slider-task');
+                    const entity = getActiveEntity();
+                    const task = entity.tasks.find(t => t.id === id);
+                    if (task) {
+                        task.progress = parseInt(slider.value, 10);
+                        saveState();
+                        renderAll();
+                    }
+                });
+
+                // Mood Selector for Check-ins
+                document.querySelectorAll('.mood-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        selectedMood = btn.getAttribute('data-mood');
+                        document.querySelectorAll('.mood-btn').forEach(b => {
+                            b.className = 'mood-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+                        });
+                        const activeStyles = {
+                            crushing: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+                            ontrack: 'border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400',
+                            blocked: 'border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        };
+                        btn.className = `mood-btn active px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${activeStyles[selectedMood]}`;
+                    });
+                });
+
+                // Submit Check-in
+                document.getElementById('checkin-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const noteEl = document.getElementById('checkin-note');
+                    const text = noteEl.value.trim();
+                    if (!text) return;
+
+                    const entity = getActiveEntity();
+                    const now = new Date();
+                    const timeLabel = `Today at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                    entity.checkins.unshift({
+                        id: 'chk-' + Date.now(),
+                        mood: selectedMood,
+                        text,
+                        timestamp: timeLabel
+                    });
+                    bumpTodayVelocity(6);
+                    noteEl.value = '';
+                    saveState();
+                    renderAll();
+                    showToast('Check-in logged to activity stream!');
+                });
+
+                // Delete Check-in
+                document.getElementById('checkins-feed-container').addEventListener('click', (e) => {
+                    const delBtn = e.target.closest('[data-delete-checkin]');
+                    if (!delBtn) return;
+                    const id = delBtn.getAttribute('data-delete-checkin');
+                    const entity = getActiveEntity();
+                    entity.checkins = entity.checkins.filter(c => c.id !== id);
+                    saveState();
+                    renderCheckins(entity);
+                });
+
+                // Entity Modal Controls (Create / Edit)
+                const entityModal = document.getElementById('entity-modal');
+                const openEntityModal = (editEntity = null) => {
+                    dropdownMenu.classList.add('hidden');
+                    chevron.classList.remove('rotate-180');
+
+                    const deleteBtn = document.getElementById('delete-entity-btn');
+                    if (editEntity) {
+                        document.getElementById('entity-modal-title').textContent = 'Configure Tracker';
+                        document.getElementById('entity-form-id').value = editEntity.id;
+                        document.getElementById('entity-form-name').value = editEntity.name;
+                        document.getElementById('entity-form-category').value = editEntity.category;
+                        document.getElementById('entity-form-deadline').value = editEntity.deadline || getFutureDateString(14);
+                        document.getElementById('entity-form-owner').value = editEntity.owner || '';
+                        document.getElementById('entity-form-desc').value = editEntity.description || '';
+                        modalSelectedIcon = editEntity.icon || 'fa-rocket';
+                        modalSelectedColor = editEntity.accent || 'indigo';
+                        deleteBtn.classList.toggle('hidden', state.entities.length <= 1);
+                    } else {
+                        document.getElementById('entity-modal-title').textContent = 'Create New Tracker';
+                        document.getElementById('entity-form-id').value = '';
+                        document.getElementById('entity-form-name').value = '';
+                        document.getElementById('entity-form-category').value = 'Product';
+                        document.getElementById('entity-form-deadline').value = getFutureDateString(21);
+                        document.getElementById('entity-form-owner').value = '';
+                        document.getElementById('entity-form-desc').value = '';
+                        modalSelectedIcon = 'fa-rocket';
+                        modalSelectedColor = 'indigo';
+                        deleteBtn.classList.add('hidden');
+                    }
+                    syncModalPickers();
+                    entityModal.classList.remove('hidden');
+                };
+
+                document.getElementById('open-new-entity-modal-btn').addEventListener('click', () => openEntityModal(null));
+                document.getElementById('edit-current-entity-btn').addEventListener('click', () => openEntityModal(getActiveEntity()));
+                document.getElementById('close-entity-modal-btn').addEventListener('click', () => entityModal.classList.add('hidden'));
+                document.getElementById('cancel-entity-modal-btn').addEventListener('click', () => entityModal.classList.add('hidden'));
+
+                // Icon & Color Pickers inside Modal
+                function syncModalPickers() {
+                    document.querySelectorAll('.icon-choice').forEach(btn => {
+                        const isMatch = btn.getAttribute('data-icon') === modalSelectedIcon;
+                        btn.className = `icon-choice w-9 h-9 rounded-xl border flex items-center justify-center transition ${isMatch ? 'border-indigo-500 bg-indigo-500/15 text-indigo-500' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`;
+                    });
+                    document.querySelectorAll('.color-choice').forEach(btn => {
+                        const color = btn.getAttribute('data-color');
+                        const isMatch = color === modalSelectedColor;
+                        btn.className = `color-choice w-8 h-8 rounded-full bg-${color}-500 transition ${isMatch ? `ring-2 ring-offset-2 ring-${color}-500 dark:ring-offset-slate-900 scale-110` : 'opacity-75 hover:opacity-100'}`;
+                    });
+                }
+
+                document.getElementById('icon-picker-group').addEventListener('click', (e) => {
+                    const btn = e.target.closest('.icon-choice');
+                    if (!btn) return;
+                    modalSelectedIcon = btn.getAttribute('data-icon');
+                    syncModalPickers();
+                });
+
+                document.getElementById('color-picker-group').addEventListener('click', (e) => {
+                    const btn = e.target.closest('.color-choice');
+                    if (!btn) return;
+                    modalSelectedColor = btn.getAttribute('data-color');
+                    syncModalPickers();
+                });
+
+                // Save Entity Form
+                document.getElementById('entity-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const id = document.getElementById('entity-form-id').value;
+                    const name = document.getElementById('entity-form-name').value.trim();
+                    const category = document.getElementById('entity-form-category').value;
+                    const deadline = document.getElementById('entity-form-deadline').value;
+                    const owner = document.getElementById('entity-form-owner').value.trim();
+                    const description = document.getElementById('entity-form-desc').value.trim();
+
+                    if (!name) return;
+
+                    if (id) {
+                        const existing = state.entities.find(ent => ent.id === id);
+                        if (existing) {
+                            existing.name = name;
+                            existing.category = category;
+                            existing.deadline = deadline;
+                            existing.owner = owner;
+                            existing.description = description;
+                            existing.icon = modalSelectedIcon;
+                            existing.accent = modalSelectedColor;
+                        }
+                        showToast('Tracker settings updated!');
+                    } else {
+                        const newId = 'ent-' + Date.now();
+                        state.entities.push({
+                            id: newId,
+                            name,
+                            category,
+                            owner: owner || 'Self',
+                            description,
+                            icon: modalSelectedIcon,
+                            accent: modalSelectedColor,
+                            deadline,
+                            streak: 1,
+                            velocity: [20, 35, 30, 45, 50, 55, 65],
+                            tasks: [
+                                { id: 'init-1', title: 'Define core objectives & key milestones', priority: 'high', progress: 100, notes: 'Initial setup complete.' },
+                                { id: 'init-2', title: 'Execute first major deliverable', priority: 'high', progress: 25, notes: '' }
+                            ],
+                            checkins: [
+                                { id: 'init-c1', mood: 'crushing', text: `Initialized tracking workspace for ${name}.`, timestamp: 'Just now' }
+                            ]
+                        });
+                        state.activeEntityId = newId;
+                        showToast(`Created tracker "${name}"`);
+                    }
+
+                    saveState();
+                    renderAll();
+                    entityModal.classList.add('hidden');
+                });
+
+                // Delete Entity
+                document.getElementById('delete-entity-btn').addEventListener('click', () => {
+                    if (state.entities.length <= 1) return;
+                    const id = document.getElementById('entity-form-id').value;
+                    state.entities = state.entities.filter(ent => ent.id !== id);
+                    state.activeEntityId = state.entities[0].id;
+                    saveState();
+                    renderAll();
+                    entityModal.classList.add('hidden');
+                    showToast('Tracker deleted', 'info');
+                });
+
+                // Task Edit Modal
+                const taskModal = document.getElementById('task-modal');
+                const editRange = document.getElementById('edit-task-progress');
+                const editPctLabel = document.getElementById('edit-task-pct-label');
+
+                editRange.addEventListener('input', () => {
+                    editPctLabel.textContent = `${editRange.value}%`;
+                });
+
+                function openTaskModal(task) {
+                    document.getElementById('edit-task-id').value = task.id;
+                    document.getElementById('edit-task-title').value = task.title;
+                    document.getElementById('edit-task-priority').value = task.priority;
+                    editRange.value = task.progress;
+                    editPctLabel.textContent = `${task.progress}%`;
+                    document.getElementById('edit-task-notes').value = task.notes || '';
+                    taskModal.classList.remove('hidden');
+                }
+
+                document.getElementById('close-task-modal-btn').addEventListener('click', () => taskModal.classList.add('hidden'));
+                document.getElementById('cancel-task-modal-btn').addEventListener('click', () => taskModal.classList.add('hidden'));
+
+                document.getElementById('task-edit-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const id = document.getElementById('edit-task-id').value;
+                    const entity = getActiveEntity();
+                    const task = entity.tasks.find(t => t.id === id);
+                    if (task) {
+                        task.title = document.getElementById('edit-task-title').value.trim();
+                        task.priority = document.getElementById('edit-task-priority').value;
+                        task.progress = parseInt(editRange.value, 10);
+                        task.notes = document.getElementById('edit-task-notes').value.trim();
+                        saveState();
+                        renderAll();
+                        showToast('Milestone updated');
+                    }
+                    taskModal.classList.add('hidden');
+                });
+            }
+
+            // Initialize App
+            applyTheme();
+            initEvents();
+            renderAll();
+        })();
+    </script>
+</body>
+</html>
